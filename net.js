@@ -90,11 +90,11 @@ class Net {
     this.wire(p, p.pc.createDataChannel('d', { ordered: false, maxRetransmits: 0 }));
     try {
       const o = await p.pc.createOffer(); await p.pc.setLocalDescription(o);
-      if (p.cid === cid) this.send(slot, 'OFFER', { sdp: { type: o.type, sdp: o.sdp }, type: 'data', connectionId: cid, metadata: this.info, label: cid, reliable: false, serialization: 'json' });
+      if (p.cid === cid) this.send(slot, 'OFFER', { sdp: { type: o.type, sdp: o.sdp }, type: 'data', connectionId: cid, label: cid, reliable: false, serialization: 'json' });
     } catch { if (p.cid === cid) this.fail(p); }
   }
   async answer(slot, m) {
-    const cid = m.connectionId, p = this.make(slot, cid); p.mine = false; p.info = m.metadata || p.info;
+    const cid = m.connectionId, p = this.make(slot, cid); p.mine = false;
     p.pc.ondatachannel = e => this.wire(p, e.channel);
     try {
       await this.remote(p, m.sdp); if (p.cid !== cid) return;
