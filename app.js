@@ -6,7 +6,7 @@
   // 1台の画面の中に2人分を並べる確認用（?self=1）
   if (q.has('self')) {
     $('enter').hidden = true; $('self').hidden = false; const room = rnd(10);
-    ['a', 'b'].forEach((me, i) => { const f = document.createElement('iframe'); f.title = me; f.src = `./?me=${me}#r=${room}`; setTimeout(() => $('self').append(f), i * 1500); });
+    ['a', 'b'].forEach((me, i) => { const f = document.createElement('iframe'); f.title = me; f.src = `./?me=${me}${q.has('debug') ? '&debug=1' : ''}#r=${room}`; setTimeout(() => $('self').append(f), i * 1500); });
     return;
   }
   const me = q.get('me') || '';
@@ -35,6 +35,7 @@
     $('enter').hidden = true; $('room').hidden = false; awake();
     net = new Net({ room, info, store: { get: () => box.get('slot-' + room), set: v => box.set('slot-' + room, v) },
       on(type, v) {
+        if (type === 'raw') { if (q.has('debug')) log(`受信 ${v.type} ${v.src || ''} ${v.payload ? (v.payload.k || v.payload.msg || '') : ''} 部屋${room} 番号${net.slot}`); return; }
         if (type === 'log') log(v);
         if (type === 'signal') { $('status').textContent = { open: `部屋に入りました（あなたは${net.slot}番）`, retry: '紹介役につなぎ直しています', fail: '紹介役につながりません。通信を確かめてください', full: 'この部屋は4人でいっぱいです' }[v]; if (v !== 'open') log($('status').textContent); }
         if (type === 'back') { backs.push({ name: net.nameOf(v.p), ms: v.ms, away: v.away, kept: v.kept }); log(`${(v.away / 1000).toFixed(0)}秒離れて戻り、${net.nameOf(v.p)}と${(v.ms / 1000).toFixed(1)}秒で${v.kept ? '再開（つながったまま）' : 'つなぎ直し'}`); }

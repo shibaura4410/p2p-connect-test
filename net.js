@@ -35,6 +35,7 @@ class Net {
     this.wsTimer = setTimeout(() => this.open(), Math.min(1000 * 2 ** this.wsFails, 15000));
   }
   onSignal(m) {
+    this.on('raw', m);
     if (m.type === 'OPEN') {
       clearTimeout(this.wsTimer); this.ready = true; this.wsFails = 0;
       this.store.set({ slot: this.slot, token: this.token });
