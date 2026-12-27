@@ -1,0 +1,24 @@
+:root{--bg:#f7f6f2;--fg:#22241f;--sub:#5f635a;--line:#cfccc2;--card:#fff;--main:#1d5fae;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#171815;--fg:#ecebe4;--sub:#a9ab9f;--line:#3b3d36;--card:#21231e;--main:#7db2f0;--on:#10202f}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Hiragino Sans",sans-serif}
+main{max-width:480px;margin:0 auto;padding:20px 16px calc(32px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:8px 0}h2{font-size:16px;margin:24px 0 8px}
+label,legend{font-weight:600}
+input:not([type=radio]),textarea{width:100%;font:inherit;font-size:16px;padding:12px;margin:4px 0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
+textarea{height:180px;font-size:16px}
+fieldset{border:0;padding:0;margin:0 0 20px;display:flex;gap:8px;flex-wrap:wrap}
+legend{margin-bottom:4px}
+.pick{flex:1;min-height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:400;white-space:nowrap}
+button{width:100%;min-height:48px;margin:4px 0;font:inherit;font-weight:600;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
+button.main{background:var(--main);border-color:var(--main);color:var(--on)}
+.small{font-size:13px;color:var(--sub)}.center{text-align:center;margin:4px 0}
+#status{font-weight:600;margin:4px 0 8px}
+canvas{display:block;width:100%;height:240px;margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);touch-action:none}
+#peers,#log{list-style:none;padding:0;margin:0}
+#peers li{padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);overflow-wrap:anywhere}
+#peers b{display:block}
+#log{font-size:14px;color:var(--sub);max-height:220px;overflow:auto;margin-bottom:12px}
+ol{padding-left:1.4em;margin:0}
+#self{display:grid;grid-template-columns:1fr 1fr;gap:8px}#self iframe{width:100%;height:900px;border:1px solid var(--line)}

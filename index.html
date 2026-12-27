@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>つながるか試すページ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="enter">
+    <h1>つながるか試すページ</h1>
+    <p>スマホ同士が直接つながるかを確かめます。2〜4人で使えます。</p>
+    <form id="form">
+      <label for="name">名前</label>
+      <input id="name" maxlength="8" autocomplete="off" required placeholder="8文字まで">
+      <fieldset>
+        <legend>今の通信</legend>
+        <label class="pick"><input type="radio" name="net" value="Wi-Fi" required> Wi-Fi</label>
+        <label class="pick"><input type="radio" name="net" value="スマホ回線"> スマホ回線</label>
+      </fieldset>
+      <button id="go" class="main" type="submit">部屋を作る</button>
+    </form>
+    <p class="small">一緒に試す人には、接続のためにネット上の番号（IPアドレス）が伝わります。知っている人とだけ使ってください。</p>
+  </section>
+
+  <section id="room" hidden>
+    <p id="status" role="status">準備しています</p>
+    <button id="invite" class="main" type="button">友だちを招待する</button>
+    <canvas id="field" aria-label="みんなの丸が動く場所。指でなぞると自分の丸が動きます"></canvas>
+    <p class="small center">なぞると自分の丸が動きます</p>
+    <h2>つながり方</h2>
+    <ul id="peers"></ul>
+    <h2>次に試すこと</h2>
+    <ol>
+      <li>LINEなどに移り、10秒ほどで戻る</li>
+      <li>画面を消して、10秒ほどで戻る</li>
+      <li>Wi-Fiを切り、スマホ回線で入り直す</li>
+    </ol>
+    <h2>記録</h2>
+    <ul id="log"></ul>
+    <button id="copy" type="button">結果をコピー</button>
+    <button id="leave" type="button">入り直す</button>
+    <textarea id="out" readonly hidden aria-label="結果"></textarea>
+  </section>
+  <section id="self" hidden></section>
+</main>
+<script src="net.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
