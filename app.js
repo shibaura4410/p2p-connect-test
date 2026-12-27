@@ -6,7 +6,7 @@
   // 1台の画面の中に2人分を並べる確認用（?self=1）
   if (q.has('self')) {
     $('enter').hidden = true; $('self').hidden = false; const room = rnd(10);
-    ['a', 'b'].forEach((me, i) => { const f = document.createElement('iframe'); f.title = me; f.src = `./?me=${me}${q.has('debug') ? '&debug=1' : ''}#r=${room}`; setTimeout(() => $('self').append(f), i * 1500); });
+    ['a', 'b'].forEach((me, i) => { const f = document.createElement('iframe'); f.title = me; f.src = `./?me=${me}${q.has('debug') ? '&debug=1' : ''}&t=${Date.now()}#r=${room}`; setTimeout(() => $('self').append(f), i * 1500); });
     return;
   }
   const me = q.get('me') || '';
