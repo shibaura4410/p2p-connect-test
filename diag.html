@@ -1,0 +1,13 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex"><title>接続の点検</title><pre id="o"></pre><script>
+const o=document.getElementById('o'),t0=performance.now(),L=s=>o.textContent+=((performance.now()-t0)/1000).toFixed(1)+' '+s+'\n',r=()=>Math.random().toString(36).slice(2,12);
+function peer(n,after,id=r(),tok=r()){const w=new WebSocket(`wss://0.peerjs.com/peerjs?key=peerjs&id=ct-${id}&token=${tok}&version=1.5.5`);w.onmessage=e=>{L(n+' 受信 '+e.data.slice(0,120));if(/OPEN/.test(e.data))after(w)};w.onclose=e=>L(n+' 閉 '+e.code+' '+e.reason);w.onerror=()=>L(n+' 誤り');return id}
+peer('A何も送らない',()=>{});
+peer('B心拍だけ',w=>{w.send('{"type":"HEARTBEAT"}');setInterval(()=>w.readyState==1&&w.send('{"type":"HEARTBEAT"}'),5000)});
+peer('Cいない人へ',w=>w.send(JSON.stringify({type:'OFFER',dst:'ct-'+r(),payload:{k:'hello'}})));
+{const id=r();peer('D先',()=>{},id);setTimeout(()=>peer('D後',()=>{},id),3000)}
+{const x=r(),y=r();peer('E受',()=>{},x);setTimeout(()=>peer('E送',w=>w.send(JSON.stringify({type:'OFFER',dst:'ct-'+x,payload:{k:'hello'}})),y),2500)}
+const S=s=>{const b=new TextEncoder().encode(s);return[b.length>>8,b.length&255,...b]};
+for(const u of['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt']){try{const w=new WebSocket(u,'mqtt');w.binaryType='arraybuffer';w.onopen=()=>{const b=[...S('MQTT'),4,2,0,60,...S('ct'+r())];w.send(new Uint8Array([16,b.length,...b]));L(u+' 開')};w.onmessage=e=>L(u+' 受信 '+[...new Uint8Array(e.data)].slice(0,6));w.onclose=e=>L(u+' 閉 '+e.code);w.onerror=()=>L(u+' 誤り')}catch(e){L(u+e)}}
+for(const u of['wss://nos.lol','wss://relay.damus.io','wss://relay.primal.net']){const w=new WebSocket(u);w.onopen=()=>{L(u+' 開');w.send(JSON.stringify(['REQ','x',{kinds:[21000],limit:1}]))};w.onmessage=e=>L(u+' 受信 '+e.data.slice(0,60));w.onclose=e=>L(u+' 閉 '+e.code)}
+(async()=>{const a=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]}),b=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});a.onicecandidate=e=>{if(e.candidate){L('候補 '+e.candidate.type+' '+e.candidate.protocol);b.addIceCandidate(e.candidate)}};b.onicecandidate=e=>e.candidate&&a.addIceCandidate(e.candidate);const d=a.createDataChannel('x');d.onopen=()=>L('直接通信 開');a.oniceconnectionstatechange=()=>L('状態 '+a.iceConnectionState);await a.setLocalDescription(await a.createOffer());await b.setRemoteDescription(a.localDescription);await b.setLocalDescription(await b.createAnswer());await a.setRemoteDescription(b.localDescription)})();
+</script></html>
