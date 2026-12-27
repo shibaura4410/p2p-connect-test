@@ -20,7 +20,7 @@
   const STATE = { wait: '相手を待っています', connecting: 'つないでいます', back: 'つなぎ直しています', fail: '直接つながりませんでした' };
   function draw() {
     if (!net) return; const ul = $('peers'); ul.textContent = '';
-    const list = [...net.peers.values()].sort((a, b) => a.slot - b.slot);
+    const list = [...net.peers.values()].filter(p => p.connected || p.hasRemote).sort((a, b) => a.slot - b.slot);
     if (!list.length) { const li = document.createElement('li'); li.textContent = 'まだ1人です。招待して、友だちが入るのを待ちます。'; ul.append(li); }
     list.forEach(p => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span');
       b.textContent = `${net.nameOf(p)}（${String(p.info.net || '').slice(0, 6)}）`;
@@ -35,7 +35,7 @@
     $('enter').hidden = true; $('room').hidden = false; awake();
     net = new Net({ room, info, store: { get: () => box.get('slot-' + room), set: v => box.set('slot-' + room, v) },
       on(type, v) {
-        if (type === 'raw') { if (q.has('debug')) log(`受信 ${v.type} ${v.src || ''} ${v.payload ? (v.payload.k || v.payload.msg || '') : ''} 部屋${room} 番号${net.slot}`); return; }
+        if (type === 'raw') { if (q.has('debug')) log(`受信 ${v.type} ${v.src || ''} ${(v.payload && (v.payload.connectionId || v.payload.msg)) || ''} 部屋${room} 番号${net.slot}`); return; }
         if (type === 'log') log(v);
         if (type === 'signal') { $('status').textContent = { open: `部屋に入りました（あなたは${net.slot}番）`, retry: '紹介役につなぎ直しています', fail: '紹介役につながりません。通信を確かめてください', full: 'この部屋は4人でいっぱいです' }[v]; if (v !== 'open') log($('status').textContent); }
         if (type === 'back') { backs.push({ name: net.nameOf(v.p), ms: v.ms, away: v.away, kept: v.kept }); log(`${(v.away / 1000).toFixed(0)}秒離れて戻り、${net.nameOf(v.p)}と${(v.ms / 1000).toFixed(1)}秒で${v.kept ? '再開（つながったまま）' : 'つなぎ直し'}`); }
@@ -73,7 +73,7 @@
   });
   async function show(text, done) { $('out').value = text; $('out').hidden = false; try { await navigator.clipboard.writeText(text); log(done); } catch { $('out').select(); log('下の文を長押ししてコピーしてください'); } }
   $('copy').addEventListener('click', () => {
-    const ps = [...net.peers.values()].map(p => `- ${net.nameOf(p)}（${p.info.net || '?'}）: ${p.state === 'open' ? '直接' : STATE[p.state]} / 種類 ${p.path || '?'} / 往復 ${p.rtt ?? '?'}ms / 接続 ${p.took ? (p.took / 1000).toFixed(1) + '秒' : '?'} / 途切れ ${p.stops.map(s => (s / 1000).toFixed(1)).join('、') || 'なし'}`);
+    const ps = [...net.peers.values()].filter(p => p.connected || p.hasRemote).map(p => `- ${net.nameOf(p)}（${p.info.net || '?'}）: ${p.state === 'open' ? '直接' : STATE[p.state]} / 種類 ${p.path || '?'} / 往復 ${p.rtt ?? '?'}ms / 接続 ${p.took ? (p.took / 1000).toFixed(1) + '秒' : '?'} / 途切れ ${p.stops.map(s => (s / 1000).toFixed(1)).join('、') || 'なし'}`);
     const bs = backs.map(b => `- ${(b.away / 1000).toFixed(0)}秒離れて、${b.name}と${(b.ms / 1000).toFixed(1)}秒で${b.kept ? '再開' : 'つなぎ直し'}`);
     show([`つながるか試した結果 ${new Date().toLocaleString('ja-JP')}`, `自分: ${net.info.name}（${net.info.net}）`, `端末: ${navigator.userAgent}`, '相手:', ...ps, '離れて戻った時:', ...(bs.length ? bs : ['- まだ']), '記録:', ...lines.slice(-40)].join('\n'), '結果をコピーしました');
   });
