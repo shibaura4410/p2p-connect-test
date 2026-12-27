@@ -23,7 +23,7 @@
     const list = [...net.peers.values()].filter(p => p.connected || p.hasRemote).sort((a, b) => a.slot - b.slot);
     if (!list.length) { const li = document.createElement('li'); li.textContent = 'まだ1人です。招待して、友だちが入るのを待ちます。'; ul.append(li); }
     list.forEach(p => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span');
-      b.textContent = `${net.nameOf(p)}（${String(p.info.net || '').slice(0, 6)}）`;
+      b.textContent = net.nameOf(p) + (p.info.net ? `（${String(p.info.net).slice(0, 6)}）` : '');
       s.textContent = p.state === 'open' ? (p.silent ? '今は届いていません' : `直接つながっています${p.rtt != null ? `・往復${p.rtt}ミリ秒` : ''}`) : STATE[p.state];
       li.append(b, s); ul.append(li); });
   }
