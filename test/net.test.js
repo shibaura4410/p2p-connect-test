@@ -25,6 +25,11 @@ const ok = (x, k) => [...x.peers.values()].filter(p => p.state === 'open').lengt
   for (const [who, nm] of [[a, '小さい番号'], [d, '大きい番号']]) {
     who.peers.forEach(p => p.pc.dead = true); await wait(3200); assert([a, b, c, d].filter(x => x !== who).every(x => x.peers.get(who.slot).silent), 'silent');
     who.resume(5000); await wait(2200); [a, b, c, d].forEach(x => assert(ok(x, 3), 'back')); const bk = who.ev.filter(v => v[0] === 'back'); assert.equal(bk.length, 3); assert(bk.every(v => !v[1].kept)); console.log(`ok ${nm}の人が離れて戻ると、つなぎ直す`, Math.round(bk[0][1].ms)); }
+  for (const w of [a, d]) { // 離れたと伝えた相手には申し込まず、戻った側から短い時間でつながる
+    const rest = [a, b, c, d].filter(x => x !== w), cids = rest.map(x => x.peers.get(w.slot).cid); w.all({ t: 'hide' }); await wait(20); w.peers.forEach(p => p.pc.dead = true); clearInterval(w.tick); await wait(3000);
+    rest.forEach((x, i) => { const p = x.peers.get(w.slot); p.last -= 20000; assert(p.silent && p.away); }); await wait(700); rest.forEach((x, i) => assert.equal(x.peers.get(w.slot).cid, cids[i], '離れた相手に申し込まない'));
+    w.tick = setInterval(() => w.watch(), 500); w.ev.length = 0; w.peers.forEach(p => { p.last = 0; }); w.resume(20000); await wait(1800); [a, b, c, d].forEach(x => assert(ok(x, 3), 'hide-back')); const bk = w.ev.filter(v => v[0] === 'back'); assert.equal(bk.length, 3); assert(bk.every(v => v[1].ms < 1700)); rest.forEach(x => assert(x.peers.get(w.slot).stops.length && !x.peers.get(w.slot).away)); }
+  console.log('ok 画面を離れた相手は待ち、戻った側からつなぎ直す');
   { [a, d].forEach(w => w.peers.forEach(p => p.pc.dead = true)); await wait(3000); a.resume(5000); d.resume(5000); await wait(2600); [a, b, c, d].forEach(x => assert(ok(x, 3), 'glare')); console.log('ok 2人が同時に戻ってもつながる'); }
   b.ev.length = 0; b.resume(1000); await wait(300); assert(b.ev.filter(v => v[0] === 'back').every(v => v[1].kept)); console.log('ok 切れていなければそのまま再開');
   [a, b, c, d].forEach(x => x.stop()); block = true; const g = mk('r3', 'G'); await wait(30); const h = mk('r3', 'H'); await wait(100); g.peers.get(2).began -= 21000; h.peers.forEach(p => { p.hasRemote = true; p.began -= 21000; }); await wait(700); assert.equal(h.peers.get(1).state, 'fail'); assert.equal(g.peers.get(2).state, 'fail'); g.stop(); h.stop(); console.log('ok つながらない時は失敗と出る');

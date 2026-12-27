@@ -1,6 +1,6 @@
 'use strict';
 // 直接通信の部分。画面には触らない。紹介役(PeerServer)には接続の相談だけを送る。
-const SLOTS = 4, FAIL_MS = 20000, SILENT_MS = 2500, RETRY_MS = 8000, MAX_RETRY = 6;
+const SLOTS = 4, FAIL_MS = 20000, SILENT_MS = 2500, RETRY_MS = 8000, MAX_RETRY = 6, GLARE_MS = 2000, CHECK_MS = 1000;
 const SIGNAL = 'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.5';
 const ICE = { iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] };
 const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
@@ -41,7 +41,7 @@ class Net {
       this.store.set({ slot: this.slot, token: this.token });
       this.on('signal', 'open');
       const q = this.queue; this.queue = []; q.forEach(x => this.raw(x));
-      for (let s = 1; s <= SLOTS; s++) if (s !== this.slot && !this.alive(s)) this.ask(s);
+      for (let s = 1; s <= SLOTS; s++) if (s !== this.slot && !this.alive(s) && !this.checking(s)) this.ask(s);
       return;
     }
     if (m.type === 'ID-TAKEN') {
@@ -58,14 +58,17 @@ class Net {
     if (!p) return;
     if (m.type === 'OFFER' && p.sdp) {
       // 同時に申し込んだ時は、番号の大きい方の申し込みを使う
-      if (peer && this.waiting(peer) && this.slot > slot) return;
+      if (peer && this.waiting(peer, GLARE_MS) && this.slot > slot) return;
+      if (peer) peer.away = false;
       this.answer(slot, p); return;
     }
     if (!peer || peer.cid !== p.connectionId || !peer.pc) return;
     if (m.type === 'ANSWER' && p.sdp) this.remote(peer, p.sdp).catch(() => this.fail(peer));
     if (m.type === 'CANDIDATE' && p.candidate) { if (peer.hasRemote) peer.pc.addIceCandidate(p.candidate).catch(() => {}); else peer.ice.push(p.candidate); }
   }
-  waiting(p) { return !!p.mine && !p.hasRemote && Date.now() - p.began < RETRY_MS; }
+  waiting(p, ms = RETRY_MS) { return !!p.mine && !p.hasRemote && Date.now() - p.began < ms; }
+  // 戻った直後は、前の接続が生きているかを先に確かめる
+  checking(slot) { const p = this.peers.get(slot); return !!p && p.state === 'open' && !!p.wait && Date.now() - p.wait.at < CHECK_MS; }
   drop(p) { p.cid = null; if (p.pc) { p.pc.onicecandidate = null; try { p.pc.close(); } catch {} } this.peers.delete(p.slot); this.on('change'); }
   raw(o) { if (this.ready && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); else if (this.queue.length < 100) this.queue.push(o); }
   send(slot, type, payload) { this.raw({ type, dst: this.id(slot), payload }); }
@@ -79,7 +82,7 @@ class Net {
   make(slot, cid) {
     const p = this.peer(slot);
     if (p.pc) { p.pc.onicecandidate = p.pc.ondatachannel = null; if (p.dc) p.dc.onmessage = p.dc.onopen = null; try { p.pc.close(); } catch {} }
-    Object.assign(p, { cid, ice: [], hasRemote: false, dc: null, state: p.connected ? 'back' : 'connecting', began: Date.now(), path: null });
+    Object.assign(p, { cid, ice: [], hasRemote: false, dc: null, state: p.connected ? 'back' : 'connecting', began: Date.now() });
     const pc = p.pc = new RTCPeerConnection(ICE);
     pc.onicecandidate = e => { if (e.candidate) this.send(slot, 'CANDIDATE', { candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate, type: 'data', connectionId: cid }); };
     this.on('change');
@@ -112,7 +115,7 @@ class Net {
       if (p.cid !== cid || p.state === 'open') return;
       p.first = !p.connected;
       Object.assign(p, { state: 'open', connected: true, retry: 0, last: Date.now(), took: Date.now() - p.began, asked: 0 });
-      this.on('change'); setTimeout(() => this.stats(p), 1500);
+      this.on('change'); [1500, 4000].forEach(ms => setTimeout(() => p.cid === cid && this.stats(p), ms));
       const hi = n => { if (p.cid === cid && n) { this.data(p, { t: 'info', info: this.info }); setTimeout(hi, 400, n - 1); } }; hi(5);
       setTimeout(() => { if (p.first && p.cid === cid) { p.first = false; this.on('log', `${this.nameOf(p)}と直接つながりました（${(p.took / 1000).toFixed(1)}秒）`); } }, 1200);
     };
@@ -122,7 +125,7 @@ class Net {
   nameOf(p) { return String((p.info && p.info.name) || `${p.slot}番`).slice(0, 8) + 'さん'; }
   onData(p, m) {
     const now = Date.now(), gap = now - p.last;
-    p.last = now;
+    p.last = now; if (m.t !== 'hide' && now - (p.hideAt || 0) > 1500) p.away = false;
     if (p.silent) {
       p.silent = false; p.stops.push(gap);
       this.on('log', `${this.nameOf(p)}から${(gap / 1000).toFixed(1)}秒ぶりに届きました`);
@@ -134,7 +137,7 @@ class Net {
     if (m.t === 'pong') p.rtt = Math.max(0, now - m.at);
     if (m.t === 'info' && m.info) { p.info = { name: String(m.info.name || '').slice(0, 8), net: String(m.info.net || '').slice(0, 6) }; }
     if (m.t === 'pos') { p.x = +m.x; p.y = +m.y; }
-    if (m.t === 'hide') this.on('log', `${this.nameOf(p)}が画面を離れました`);
+    if (m.t === 'hide') { p.away = true; p.hideAt = now; this.on('log', `${this.nameOf(p)}が画面を離れました`); this.on('change'); }
   }
   data(p, o) { if (p.dc && p.dc.readyState === 'open' && p.dc.bufferedAmount < 65536) try { p.dc.send(JSON.stringify(o)); } catch {} }
   all(o) { this.peers.forEach(p => this.data(p, o)); }
@@ -147,13 +150,14 @@ class Net {
     this.peers.forEach(p => {
       if (p.state === 'open') {
         this.data(p, { t: 'ping', at: now });
-        if (!p.silent && now - p.last > SILENT_MS) { p.silent = true; this.on('log', `${this.nameOf(p)}から届かなくなりました`); this.on('change'); }
+        if (!p.silent && now - p.last > SILENT_MS) { p.silent = true; const after = p.away ? `（離れて${(Math.max(0, p.last - p.hideAt) / 1000).toFixed(1)}秒後が最後）` : ''; this.on('log', `${this.nameOf(p)}から届かなくなりました${after}`); this.on('change'); }
       }
       if ((p.state === 'connecting' || p.state === 'back') && now - p.began > FAIL_MS) {
-        if (p.connected && p.retry < MAX_RETRY) { p.state = 'back'; p.began = now; } else if (p.connected || p.hasRemote) this.fail(p); else this.drop(p);
+        if (p.connected && (p.away || p.retry < MAX_RETRY)) { p.state = 'back'; p.began = now; } else if (p.connected || p.hasRemote) this.fail(p); else this.drop(p);
       }
       // 一度つながった相手が黙ったら、小さい番号の側からも大きい番号の側からも頼み直す
-      const quiet = p.connected && now - p.last > RETRY_MS;
+      // 画面を離れた相手は待つ。戻った側から申し込む
+      const quiet = p.connected && !p.away && now - p.last > RETRY_MS;
       if (quiet && this.ready && !document.hidden && p.retry < MAX_RETRY && now - (p.asked || 0) > RETRY_MS) { p.retry++; this.ask(p.slot); }
     });
   }
@@ -165,7 +169,7 @@ class Net {
       if (!p.connected) return;
       p.retry = 0; p.wait = { at, away, cid: p.cid };
       this.data(p, { t: 'ping', at });
-      setTimeout(() => { if (p.wait && p.wait.at === at) this.ask(p.slot); }, 1500);
+      setTimeout(() => { if (p.wait && p.wait.at === at && !(p.state !== 'open' && this.waiting(p))) this.ask(p.slot); }, CHECK_MS);
     });
   }
   async stats(p) {

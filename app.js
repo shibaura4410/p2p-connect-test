@@ -18,13 +18,15 @@
   const log = t => { lines.push(`${new Date().toLocaleTimeString('ja-JP', { hour12: false })} ${t}`); if (lines.length > 200) lines.shift();
     const li = document.createElement('li'); li.textContent = lines[lines.length - 1]; $('log').prepend(li); while ($('log').children.length > 60) $('log').lastChild.remove(); };
   const STATE = { wait: '相手を待っています', connecting: 'つないでいます', back: 'つなぎ直しています', fail: '直接つながりませんでした' };
+  const stateOf = p => p.away && (p.silent || p.state !== 'open') ? '相手が画面を離れています' : p.state === 'open' ? (p.silent ? '今は届いていません' : '直接つながっています') : STATE[p.state];
+  const stopsOf = p => [...p.stops.map(s => `${(s / 1000).toFixed(1)}秒`), ...(p.silent ? [`今も途切れ中（${((Date.now() - p.last) / 1000).toFixed(0)}秒）`] : [])].join('、') || 'なし';
   function draw() {
     if (!net) return; const ul = $('peers'); ul.textContent = '';
     const list = [...net.peers.values()].filter(p => p.connected || p.hasRemote).sort((a, b) => a.slot - b.slot);
     if (!list.length) { const li = document.createElement('li'); li.textContent = 'まだ1人です。招待して、友だちが入るのを待ちます。'; ul.append(li); }
     list.forEach(p => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span');
       b.textContent = net.nameOf(p) + (p.info.net ? `（${String(p.info.net).slice(0, 6)}）` : '');
-      s.textContent = p.state === 'open' ? (p.silent ? '今は届いていません' : `直接つながっています${p.rtt != null ? `・往復${p.rtt}ミリ秒` : ''}`) : STATE[p.state];
+      s.textContent = stateOf(p) + (p.state === 'open' && !p.silent && p.rtt != null ? `・往復${p.rtt}ミリ秒` : '');
       li.append(b, s); ul.append(li); });
   }
   const awake = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch {} };
@@ -73,7 +75,7 @@
   });
   async function show(text, done) { $('out').value = text; $('out').hidden = false; try { await navigator.clipboard.writeText(text); log(done); } catch { $('out').select(); log('下の文を長押ししてコピーしてください'); } }
   $('copy').addEventListener('click', () => {
-    const ps = [...net.peers.values()].filter(p => p.connected || p.hasRemote).map(p => `- ${net.nameOf(p)}（${p.info.net || '?'}）: ${p.state === 'open' ? '直接' : STATE[p.state]} / 種類 ${p.path || '?'} / 往復 ${p.rtt ?? '?'}ms / 接続 ${p.took ? (p.took / 1000).toFixed(1) + '秒' : '?'} / 途切れ ${p.stops.map(s => (s / 1000).toFixed(1)).join('、') || 'なし'}`);
+    const ps = [...net.peers.values()].filter(p => p.connected || p.hasRemote).map(p => `- ${net.nameOf(p)}（${p.info.net || '?'}）: ${stateOf(p)} / 種類 ${p.path || '?'} / 往復 ${p.rtt ?? '?'}ms / 接続 ${p.took ? (p.took / 1000).toFixed(1) + '秒' : '?'} / 途切れ ${stopsOf(p)}`);
     const bs = backs.map(b => `- ${(b.away / 1000).toFixed(0)}秒離れて、${b.name}と${(b.ms / 1000).toFixed(1)}秒で${b.kept ? '再開' : 'つなぎ直し'}`);
     show([`つながるか試した結果 ${new Date().toLocaleString('ja-JP')}`, `自分: ${net.info.name}（${net.info.net}）`, `端末: ${navigator.userAgent}`, '相手:', ...ps, '離れて戻った時:', ...(bs.length ? bs : ['- まだ']), '記録:', ...lines.slice(-40)].join('\n'), '結果をコピーしました');
   });
